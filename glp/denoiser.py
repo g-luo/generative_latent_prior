@@ -266,7 +266,13 @@ class GLP(nn.Module):
         u = torch.full((latents.shape[0],), u, device=latents.device) if isinstance(u, float) else u
 
         # prepare flow matching inputs and target
-        noise = torch.randn(latents.shape, dtype=latents.dtype, generator=generator).to(latents.device)
+        if generator is None:
+            # draw the noise on the latents' device: a CPU draw + copy of a (batch, seq, dim) tensor every
+            # training step can take longer than the denoiser step itself
+            noise = torch.randn(latents.shape, dtype=latents.dtype, device=latents.device)
+        else:
+            # explicit (CPU) generator, e.g. seeded evaluation: unchanged, same random stream as before
+            noise = torch.randn(latents.shape, dtype=latents.dtype, generator=generator).to(latents.device)
         noisy_latents, target, timesteps, meta = flow_matching.fm_prepare(
             self.scheduler,
             latents,
